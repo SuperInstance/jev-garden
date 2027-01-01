@@ -1,0 +1,33 @@
+# Rust rebuild CI (Lane B, QB6 §5.2). Scoped to rust/ — the JS path is the
+# oracle of record and is NOT replaced by this workflow.
+# CI fix (root, 2027-01-01): the original referenced rust-lang/simple-setup-rust,
+# which does not exist — jobs died at "Set up job". Replaced with the runner's own
+# rustup (ubuntu-24.04 ships stable+clippy+rustfmt) and the adapter soil via the
+# QCELLS_DIR env (differential.rs reads it as primary; sibling-path fallback kept
+# for local runs). Gate scope unchanged: differential + fmt + clippy.
+name: rust-rebuild
+on:
+  push:
+    paths: ['rust/**', '.github/workflows/rust.yml']
+  pull_request:
+    paths: ['rust/**', '.github/workflows/rust.yml']
+jobs:
+  differential:
+    runs-on: ubuntu-24.04
+    env:
+      QCELLS_DIR: ${{ github.workspace }}/soil/receipts/ledgers
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout adapter soil (quilt-qcells ledgers for gates 6-8)
+        uses: actions/checkout@v4
+        with:
+          repository: SuperInstance/quilt-qcells
+          path: soil
+      - name: Install pinned MSRV toolchain (runner rustup; no third-party actions)
+        run: rustup toolchain install 1.75.0 --profile minimal --component clippy,rustfmt
+      - name: Differential gates (MSRV 1.75.0)
+        working-directory: rust
+        run: cargo +1.75.0 test --locked --test differential
+      - name: fmt + clippy (runner stable)
+        working-directory: rust
+        run: cargo +stable fmt --check && cargo +stable clippy --all-targets -- -D warnings
