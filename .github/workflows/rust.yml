@@ -11,6 +11,9 @@ on:
     paths: ['rust/**', '.github/workflows/rust.yml']
   pull_request:
     paths: ['rust/**', '.github/workflows/rust.yml']
+permissions:
+  contents: read
+
 jobs:
   differential:
     runs-on: ubuntu-24.04
