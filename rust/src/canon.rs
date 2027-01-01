@@ -127,7 +127,7 @@ impl Sha256 {
     pub fn finish(mut self) -> [u8; 32] {
         // O2: pad in place (kv-tier shape) — the pre-O2 path allocated a
         // Vec tail per hash. Same bytes; equivalence-proven in
-        // tests/o2_sha_equivalence.rs (old mechanics embedded as reference).
+        // tests/o2_equivalence.rs (old mechanics embedded as reference).
         let bitlen = self.total.wrapping_mul(8);
         self.buf[self.buflen] = 0x80;
         if self.buflen >= 56 {
@@ -651,6 +651,45 @@ fn canon_into(v: &Value, out: &mut String) {
             out.push(']');
         }
         _ => json_into(v, out),
+    }
+}
+
+/// O2: the chain-append preimage `["<prev>",<row>]` written straight into a
+/// caller-reused buffer — byte-identical to
+/// `canonical_json(&Value::Arr(vec![Value::Str(prev.into()), row.clone()]))`
+/// without the row clone or the intermediate String (equivalence-proven in
+/// tests/o2_equivalence.rs). `skip` drops ONE top-level row key — the JS
+/// destructure strip verify uses for `row_hash`.
+pub fn canonical_chain_preimage(prev: &str, row: &Value, skip: Option<&str>, out: &mut String) {
+    out.push('[');
+    json_escape(prev, out);
+    out.push(',');
+    canon_into_skip(row, skip, out);
+    out.push(']');
+}
+
+fn canon_into_skip(v: &Value, skip: Option<&str>, out: &mut String) {
+    match v {
+        Value::Obj(entries) => {
+            let mut sorted: Vec<&(String, Value)> = entries.iter().collect();
+            sorted.sort_by(|a, b| cmp_utf16(&a.0, &b.0));
+            out.push('{');
+            let mut first = true;
+            for (k, val) in sorted {
+                if skip == Some(k.as_str()) {
+                    continue;
+                }
+                if !first {
+                    out.push(',');
+                }
+                first = false;
+                json_escape(k, out);
+                out.push(':');
+                canon_into(val, out);
+            }
+            out.push('}');
+        }
+        _ => canon_into(v, out),
     }
 }
 

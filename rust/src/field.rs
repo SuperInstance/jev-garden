@@ -5,8 +5,8 @@
 // are identity (prior() float sums ride on Map insertion order).
 
 use crate::canon::{
-    build_lattice, canonical_json, cmp_utf16, fnv1a64, hex_dist, json_stringify, r6,
-    sha256_hex_str, OrdMap, Value, HEX_RADIUS_DEFAULT,
+    build_lattice, canonical_chain_preimage, cmp_utf16, fnv1a64, hex_dist, json_stringify, r6,
+    sha256_hex, OrdMap, Value, HEX_RADIUS_DEFAULT,
 };
 use std::cmp::Ordering;
 
@@ -63,6 +63,10 @@ pub struct Rhizome {
     pub ctx_cell: OrdMap<String>,
     pub deformations: u64,
     pub observations: u64,
+    /// O2: chain-preimage scratch reused across append/verify_journal. What
+    /// is hashed, and in which order, never changes — only the buffer is
+    /// reused instead of re-allocated per row.
+    preimage: std::cell::RefCell<String>,
 }
 
 impl Rhizome {
@@ -96,6 +100,7 @@ impl Rhizome {
             ctx_cell: OrdMap::new(),
             deformations: 0,
             observations: 0,
+            preimage: std::cell::RefCell::new(String::new()),
         }
     }
 
@@ -169,17 +174,22 @@ impl Rhizome {
     /// row_hash exists (preimage [prev, row]); JS strips row_hash defensively
     /// — new rows never carry it, verify strips it.
     pub fn append(&mut self, mut row: Value) {
-        let prev = match self.journal.last() {
-            Some(r) => r
-                .get("row_hash")
-                .and_then(|v| v.as_str())
-                .unwrap_or(GENESIS)
-                .to_string(),
-            None => GENESIS.to_string(),
-        };
         row.del("row_hash"); // the JS destructure strip (no-op on fresh rows)
-        let pre = Value::Arr(vec![Value::Str(prev), row.clone()]);
-        let h = sha256_hex_str(&canonical_json(&pre));
+                             // O2: preimage bytes written into the reused scratch — no row clone,
+                             // no intermediate canonical_json String, prev borrowed. Still exactly
+                             // ["<prev>", <row-canon>] (equivalence: tests/o2_equivalence.rs).
+        let h = {
+            let prev: &str = self
+                .journal
+                .last()
+                .and_then(|r| r.get("row_hash"))
+                .and_then(|v| v.as_str())
+                .unwrap_or(GENESIS);
+            let mut pre = self.preimage.borrow_mut();
+            pre.clear();
+            canonical_chain_preimage(prev, &row, Some("row_hash"), &mut pre);
+            sha256_hex(pre.as_bytes())
+        };
         row.set("row_hash", Value::Str(h));
         self.journal.push(row);
     }
@@ -197,17 +207,18 @@ impl Rhizome {
 
     /// {ok, at}: at = failing row's seq (or journal length when clean).
     pub fn verify_journal(&self) -> (bool, u64) {
-        let mut prev = GENESIS.to_string();
+        let mut prev: &str = GENESIS;
         for row in &self.journal {
-            let mut rest = row.clone();
-            rest.del("row_hash");
-            let pre = Value::Arr(vec![Value::Str(prev.clone()), rest]);
-            let stored = row
-                .get("row_hash")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            if sha256_hex_str(&canonical_json(&pre)) != stored {
+            let stored = row.get("row_hash").and_then(|v| v.as_str()).unwrap_or("");
+            // O2: reused scratch + borrowed prev + no row clone; the strip of
+            // row_hash moved into the writer (skip), same bytes as del-then-canon
+            let h = {
+                let mut pre = self.preimage.borrow_mut();
+                pre.clear();
+                canonical_chain_preimage(prev, row, Some("row_hash"), &mut pre);
+                sha256_hex(pre.as_bytes())
+            };
+            if h != stored {
                 let at = row.get("seq").and_then(|v| v.as_f64()).unwrap_or(0.0) as u64;
                 return (false, at);
             }
