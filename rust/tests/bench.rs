@@ -13,14 +13,21 @@ use std::time::Instant;
 
 fn qdir() -> String {
     std::env::var("QCELLS_DIR").unwrap_or_else(|_| {
-        format!("{}/../../quilt-qcells/receipts/ledgers", env!("CARGO_MANIFEST_DIR"))
+        format!(
+            "{}/../../quilt-qcells/receipts/ledgers",
+            env!("CARGO_MANIFEST_DIR")
+        )
     })
 }
 
 fn med(ts: &mut Vec<f64>) -> f64 {
     ts.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let m = ts.len() / 2;
-    if ts.len() % 2 == 1 { ts[m] } else { (ts[m - 1] + ts[m]) / 2.0 }
+    if ts.len() % 2 == 1 {
+        ts[m]
+    } else {
+        (ts[m - 1] + ts[m]) / 2.0
+    }
 }
 
 fn bench(name: &str, mut f: impl FnMut()) {
@@ -41,15 +48,28 @@ fn bench(name: &str, mut f: impl FnMut()) {
 fn benches() {
     let dir = qdir();
     let sp = split_ledgers(&dir).unwrap();
-    let train: Vec<_> = sp.train.iter().flat_map(|f| make_samples(&load_ledger(&dir, f).unwrap())).collect();
-    let eval: Vec<_> = sp.eval.iter().flat_map(|f| make_samples(&load_ledger(&dir, f).unwrap())).collect();
+    let train: Vec<_> = sp
+        .train
+        .iter()
+        .flat_map(|f| make_samples(&load_ledger(&dir, f).unwrap()))
+        .collect();
+    let eval: Vec<_> = sp
+        .eval
+        .iter()
+        .flat_map(|f| make_samples(&load_ledger(&dir, f).unwrap()))
+        .collect();
     bench("B1 trainHash", || {
         let _m = train_hash(&train);
     });
     bench("B2 journalAppend", || {
         let mut rz = Rhizome::new();
         for i in 0..100_000u32 {
-            rz.deform(&format!("ctx/{}|{}", i % 7919, i), (i % 17) as f64 / 16.0, 0.0, "bench");
+            rz.deform(
+                &format!("ctx/{}|{}", i % 7919, i),
+                (i % 17) as f64 / 16.0,
+                0.0,
+                "bench",
+            );
         }
         assert_eq!(rz.journal.len(), 100_000);
     });
@@ -59,8 +79,17 @@ fn benches() {
         let (artifact, _sha, _sm) = compile_weave_v2(&rz, &train, &eval, 2.0, "bench");
         let loaded = load_weave(&artifact).unwrap();
         let questions = vec![
-            ("q1".to_string(), jev_garden::canon::json_parse("{\"type\":\"choice\",\"criteria\":{\"opcode\":true}}").unwrap()),
-            ("q2".to_string(), jev_garden::canon::json_parse("{\"type\":\"noul\"}").unwrap()),
+            (
+                "q1".to_string(),
+                jev_garden::canon::json_parse(
+                    "{\"type\":\"choice\",\"criteria\":{\"opcode\":true}}",
+                )
+                .unwrap(),
+            ),
+            (
+                "q2".to_string(),
+                jev_garden::canon::json_parse("{\"type\":\"noul\"}").unwrap(),
+            ),
         ];
         let mut walk: Vec<WalkItem> = Vec::new();
         for f in sp.all.iter() {
@@ -74,7 +103,11 @@ fn benches() {
                 }
                 let _ = &s[seen];
                 seen += 1;
-                walk.push(WalkItem { context: rows[if i >= 3 { i - 3 } else { 0 }..i].to_vec(), questions: questions.clone(), judged: None });
+                walk.push(WalkItem {
+                    context: rows[if i >= 3 { i - 3 } else { 0 }..i].to_vec(),
+                    questions: questions.clone(),
+                    judged: None,
+                });
             }
         }
         bench("B3 serveWalk1418", || {
@@ -86,7 +119,10 @@ fn benches() {
             let _ = judge_walk_parallel(&loaded, &walk, 14);
         });
     }
-    let toks: Vec<String> = ["circuit-boundary/LINK", "gate/BIND/h", "moment/TICK"].iter().map(|s| s.to_string()).collect();
+    let toks: Vec<String> = ["circuit-boundary/LINK", "gate/BIND/h", "moment/TICK"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
     bench("B4 hashFeatures1e5", || {
         for _ in 0..100_000 {
             let _ = hash_features(&toks);
