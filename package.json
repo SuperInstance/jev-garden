@@ -1,0 +1,46 @@
+{
+  "name": "@superinstance/jev-garden",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "The living JEV training system — grows from quilt judgments, idle-compiles its ExoJ into weave artifacts for the next inferencing.",
+  "main": "./src/serve.mjs",
+  "exports": {
+    ".": "./src/serve.mjs",
+    "./serve": "./src/serve.mjs",
+    "./field": "./src/field.mjs",
+    "./weaver": "./src/weaver.mjs",
+    "./canon": "./src/canon.mjs",
+    "./heads": "./src/heads.mjs",
+    "./features": "./src/features.mjs",
+    "./teacher": "./src/teacher.mjs",
+    "./sensetable": "./src/sensetable.mjs",
+    "./adapters/qcells": "./adapters/qcells.mjs"
+  },
+  "files": [
+    "src",
+    "adapters",
+    "tests",
+    "docs",
+    "receipts",
+    "ref",
+    "experiments/*.mjs",
+    "experiments/shift_family_gen.py",
+    "smoke.mjs",
+    "registration.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "smoke": "node smoke.mjs",
+    "test": "node tests/selftest.mjs"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SuperInstance/jev-garden.git"
+  },
+  "homepage": "https://github.com/SuperInstance/jev-garden#readme",
+  "bugs": {
+    "url": "https://github.com/SuperInstance/jev-garden/issues"
+  }
+}
