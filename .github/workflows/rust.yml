@@ -17,9 +17,9 @@ jobs:
     env:
       QCELLS_DIR: ${{ github.workspace }}/soil/receipts/ledgers
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Checkout adapter soil (quilt-qcells ledgers for gates 6-8)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: SuperInstance/quilt-qcells
           path: soil
