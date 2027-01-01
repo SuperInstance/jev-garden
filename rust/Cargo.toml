@@ -1,0 +1,27 @@
+[package]
+name = "jev-garden"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "MIT"
+description = "Rust rebuild of the jev-garden judgment garden (rhizome field, weave compiler, systemone serve) — bit-exact against the JS oracle"
+repository = "https://github.com/SuperInstance/jev-garden"
+readme = "README.md"
+keywords = ["determinism", "sha256", "canonical-json", "rhizome", "judge"]
+include = ["src/**/*.rs", "Cargo.toml", "README.md", "js/*.mjs", "tests/*.rs", "tests/goldens/*"]
+categories = ["algorithms", "data-structures"]
+
+[lib]
+name = "jev_garden"
+path = "src/lib.rs"
+
+[[bin]]
+name = "garden-rs"
+path = "src/bin/garden.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

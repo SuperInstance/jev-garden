@@ -141,3 +141,19 @@ this tree (every command verified by execution during wave-69):
   [docs/KNOWLEDGE-MAP.md](docs/KNOWLEDGE-MAP.md) — in-repo clusters,
   pre-existing docs, fleet relationships, journal Task IDs (50, 58-a, 61-a,
   61, 63-f, 66-b), receipts of record, search recipes.
+
+---
+
+## Rust rebuild (experimental, Lane B)
+
+> **Status: additive.** The JS modules in `src/*.mjs` remain the oracle and the
+> artifact of record (seal v22). `rust/` contains a zero-dependency Rust crate
+> (`jev-garden` 0.1.0, MSRV 1.75, `#![forbid(unsafe_code)]`) rebuilt bit-exact
+> against JS goldens captured on Thor — see `rust/tests/differential.rs`
+> (8 QB6 §5.2 gates, all green) and `rust/js/capture_oracles.mjs`.
+> JS stays production until this branch is differentially certified by root.
+
+```sh
+cd rust && cargo test --test differential   # 8 gates + fan-out identity
+./target/release/garden-rs selftest <repo>  # fail-closed seal check (exit 2 on mismatch)
+```
