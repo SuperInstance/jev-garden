@@ -61,9 +61,7 @@ impl Sha256 {
             }
         }
         while data.len() - i >= 64 {
-            let mut chunk = [0u8; 64];
-            chunk.copy_from_slice(&data[i..i + 64]);
-            self.compress(&chunk);
+            self.compress(&data[i..i + 64]);
             i += 64;
         }
         if i < data.len() {
@@ -74,7 +72,7 @@ impl Sha256 {
         self
     }
 
-    fn compress(&mut self, chunk: &[u8; 64]) {
+    fn compress(&mut self, chunk: &[u8]) {
         let mut w = [0u32; 64];
         for i in 0..16 {
             w[i] = u32::from_be_bytes([
@@ -127,19 +125,27 @@ impl Sha256 {
     }
 
     pub fn finish(mut self) -> [u8; 32] {
+        // O2: pad in place (kv-tier shape) — the pre-O2 path allocated a
+        // Vec tail per hash. Same bytes; equivalence-proven in
+        // tests/o2_equivalence.rs (old mechanics embedded as reference).
         let bitlen = self.total.wrapping_mul(8);
-        let mut tail = Vec::with_capacity(128);
-        tail.extend_from_slice(&self.buf[..self.buflen]);
-        tail.push(0x80);
-        while tail.len() % 64 != 56 {
-            tail.push(0);
+        self.buf[self.buflen] = 0x80;
+        if self.buflen >= 56 {
+            // marker lands in the overflow block: finish it, pad a fresh one
+            for b in &mut self.buf[self.buflen + 1..] {
+                *b = 0;
+            }
+            let chunk = self.buf;
+            self.compress(&chunk);
+            self.buf = [0u8; 64];
+        } else {
+            for b in &mut self.buf[self.buflen + 1..56] {
+                *b = 0;
+            }
         }
-        tail.extend_from_slice(&bitlen.to_be_bytes());
-        for chunk in tail.chunks_exact(64) {
-            let mut c64 = [0u8; 64];
-            c64.copy_from_slice(chunk);
-            self.compress(&c64);
-        }
+        self.buf[56..64].copy_from_slice(&bitlen.to_be_bytes());
+        let chunk = self.buf;
+        self.compress(&chunk);
         let mut out = [0u8; 32];
         for (i, v) in self.h.iter().enumerate() {
             out[4 * i..4 * i + 4].copy_from_slice(&v.to_be_bytes());
@@ -160,9 +166,14 @@ impl Default for Sha256 {
 }
 
 fn hex_lower(d: &[u8; 32]) -> String {
+    // O2: lookup-table hex — the pre-O2 format!("{b:02x}") loop cost 923 ns
+    // per hash (M0 receipt ~/fleet-handoff/reports/m0-sha-ceiling.md). Same
+    // bytes; KATs unchanged.
+    const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut s = String::with_capacity(64);
     for b in d {
-        s.push_str(&format!("{b:02x}"));
+        s.push(HEX[(b >> 4) as usize] as char);
+        s.push(HEX[(b & 0xf) as usize] as char);
     }
     s
 }
@@ -640,6 +651,45 @@ fn canon_into(v: &Value, out: &mut String) {
             out.push(']');
         }
         _ => json_into(v, out),
+    }
+}
+
+/// O2: the chain-append preimage `["<prev>",<row>]` written straight into a
+/// caller-reused buffer — byte-identical to
+/// `canonical_json(&Value::Arr(vec![Value::Str(prev.into()), row.clone()]))`
+/// without the row clone or the intermediate String (equivalence-proven in
+/// tests/o2_equivalence.rs). `skip` drops ONE top-level row key — the JS
+/// destructure strip verify uses for `row_hash`.
+pub fn canonical_chain_preimage(prev: &str, row: &Value, skip: Option<&str>, out: &mut String) {
+    out.push('[');
+    json_escape(prev, out);
+    out.push(',');
+    canon_into_skip(row, skip, out);
+    out.push(']');
+}
+
+fn canon_into_skip(v: &Value, skip: Option<&str>, out: &mut String) {
+    match v {
+        Value::Obj(entries) => {
+            let mut sorted: Vec<&(String, Value)> = entries.iter().collect();
+            sorted.sort_by(|a, b| cmp_utf16(&a.0, &b.0));
+            out.push('{');
+            let mut first = true;
+            for (k, val) in sorted {
+                if skip == Some(k.as_str()) {
+                    continue;
+                }
+                if !first {
+                    out.push(',');
+                }
+                first = false;
+                json_escape(k, out);
+                out.push(':');
+                canon_into(val, out);
+            }
+            out.push('}');
+        }
+        _ => canon_into(v, out),
     }
 }
 
