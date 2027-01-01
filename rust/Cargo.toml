@@ -1,6 +1,6 @@
 [package]
 name = "jev-garden"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 rust-version = "1.75"
 license = "MIT"
@@ -8,7 +8,7 @@ description = "Rust rebuild of the jev-garden judgment garden (rhizome field, we
 repository = "https://github.com/SuperInstance/jev-garden"
 readme = "README.md"
 keywords = ["determinism", "sha256", "canonical-json", "rhizome", "judge"]
-include = ["src/**/*.rs", "Cargo.toml", "README.md", "js/*.mjs", "tests/*.rs", "tests/goldens/*"]
+include = ["src/**/*.rs", "Cargo.toml", "README.md", "LICENSE", "js/*.mjs", "tests/*.rs", "tests/goldens/*"]
 categories = ["algorithms", "data-structures"]
 
 [lib]
