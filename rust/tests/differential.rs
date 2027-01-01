@@ -538,13 +538,12 @@ fn g6_pg5() {
         eval.len(),
         gw.get("eval").unwrap().as_f64().unwrap() as usize
     );
+    let jw = gw.get("W").unwrap().as_arr().unwrap();
+    assert_eq!(jw.len(), hash.w.len(), "g6 W row count js==rs");
     let mut bad = 0;
-    for c in 0..hash.w.len() {
-        let jrow = gw.get("W").unwrap().as_arr().unwrap()[c]
-            .as_arr()
-            .unwrap()
-            .clone();
-        let mine: Vec<(usize, String)> = hash.w[c]
+    for (c, (wrow, jrow_v)) in hash.w.iter().zip(jw.iter()).enumerate() {
+        let jrow = jrow_v.as_arr().unwrap().clone();
+        let mine: Vec<(usize, String)> = wrow
             .iter()
             .enumerate()
             .filter(|(_, x)| **x != 0.0)
@@ -577,9 +576,12 @@ fn g6_pg5() {
             }
         }
     }
-    for c in 0..7 {
-        let want = qs(gw.get("b").unwrap().as_arr().unwrap().get(c));
-        assert_eq!(want, fhex(hash.b[c]), "g6 bias {} bits", c);
+    let jb = gw.get("b").unwrap().as_arr().unwrap();
+    assert_eq!(jb.len(), 7, "g6 bias count js");
+    assert_eq!(hash.b.len(), 7, "g6 bias count rs");
+    for (c, (brow, jv)) in hash.b.iter().zip(jb.iter()).enumerate() {
+        let want = qs(Some(jv));
+        assert_eq!(want, fhex(*brow), "g6 bias {} bits", c);
     }
     assert_eq!(
         bad, 0,

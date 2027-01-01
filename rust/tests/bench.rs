@@ -20,7 +20,7 @@ fn qdir() -> String {
     })
 }
 
-fn med(ts: &mut Vec<f64>) -> f64 {
+fn med(ts: &mut [f64]) -> f64 {
     ts.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let m = ts.len() / 2;
     if ts.len() % 2 == 1 {
@@ -104,7 +104,7 @@ fn benches() {
                 let _ = &s[seen];
                 seen += 1;
                 walk.push(WalkItem {
-                    context: rows[if i >= 3 { i - 3 } else { 0 }..i].to_vec(),
+                    context: rows[i.saturating_sub(3)..i].to_vec(),
                     questions: questions.clone(),
                     judged: None,
                 });
